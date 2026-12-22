@@ -1,0 +1,49 @@
+{
+  "name": "basevsc",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The shared base of my VS Code extensions.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/albertocavalcante/basevsc.git"
+  },
+  "type": "module",
+  "exports": {
+    "./server": "./dist/server/index.js",
+    "./server/testing/fake-server": "./dist/server/testing/fake-server.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "check": "node scripts/check.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "format": "prettier --write .",
+    "test": "vitest run"
+  },
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=22",
+    "vscode": "^1.144.0"
+  },
+  "peerDependencies": {
+    "vscode-languageclient": "^12.0.0"
+  },
+  "peerDependenciesMeta": {
+    "vscode-languageclient": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/vscode": "1.144.0",
+    "fast-check": "^5.0.1",
+    "oxlint": "1.99.0",
+    "oxlint-tsgolint": "7.1.2000",
+    "prettier": "^3.10.3",
+    "typescript": "7.1.2",
+    "vitest": "^5.1.2",
+    "vscode-languageclient": "12.0.0"
+  }
+}
