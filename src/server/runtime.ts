@@ -210,6 +210,9 @@ export class ServerRuntime<C extends Connection> {
       // Fixed until the next phase: late events would only add noise to a failure message.
       this.reported = this.describe(after);
     }
+    if (after.gen !== before.gen && after.crashes > 0) {
+      this.log.warn(`Restarting the language server: ${this.problems()}`);
+    }
     const usable = after.phase === "starting" || after.phase === "running";
     if (this.current !== undefined && (!usable || after.gen !== this.current.gen)) {
       this.current.ended.abort();
@@ -300,7 +303,8 @@ export class ServerRuntime<C extends Connection> {
 
   private exited(generation: Generation<C>, exit: ProcessExit): void {
     // Being ended by our own signal explains nothing.
-    if (!generation.ended.signal.aborted || exit.signal === null) {
+    const isOurs = exit.signal === "SIGTERM" || exit.signal === "SIGKILL";
+    if (!generation.ended.signal.aborted || !isOurs) {
       generation.problems.push(describeExit(exit));
     }
     this.dispatch({ type: "exited", gen: generation.gen });
@@ -379,19 +383,23 @@ export class ServerRuntime<C extends Connection> {
     return this.current?.missingCommand === undefined ? failure : "not-found";
   }
 
+  /** What went wrong with the current process, in the order it was noticed. */
+  private problems(): string {
+    return [...new Set(this.current?.problems)].join("; ");
+  }
+
   private explain(reason: ServerFailure): string {
-    const problem = [...new Set(this.current?.problems)].join("; ");
     switch (reason) {
       case "start-timeout":
         return `Language server did not start within ${String(this.timeoutMs / 1000)} seconds`;
       case "not-found":
         return `Language server not found: ${String(this.current?.missingCommand)}`;
       case "start-failed":
-        return `Language server failed to start: ${problem}`;
+        return `Language server failed to start: ${this.problems()}`;
       case "stuck":
         return `Language server process ${String(this.current?.process?.pid)} could not be killed`;
       case "crash-limit":
-        return `Language server failed ${String(MAX_AUTOMATIC_RESTARTS + 1)} times in a row: ${problem}`;
+        return `Language server failed ${String(MAX_AUTOMATIC_RESTARTS + 1)} times in a row: ${this.problems()}`;
     }
   }
 }

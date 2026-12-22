@@ -46,7 +46,7 @@ function setUp(
     logLevel: 3,
     onDidChangeLogLevel: () => ({ dispose: () => undefined }),
     trace: write,
-    debug: write,
+    debug: () => undefined,
     info: write,
     warn: write,
     error: write,
@@ -115,9 +115,8 @@ describe.concurrent("createLanguageServer", () => {
   });
 
   it("gives up on a server that never answers, even if it ignores SIGTERM", async (context) => {
-    const sandbox = new Sandbox(context);
     const args = ["--initialize=hang", "--sigterm=ignore", "--eof=ignore", "--child"];
-    const { server } = setUp(context, {
+    const { server, sandbox } = setUp(context, {
       startTimeoutSeconds: () => 5,
       launch: () => sandbox.server(...args),
     });
@@ -127,8 +126,9 @@ describe.concurrent("createLanguageServer", () => {
 
   it("restarts at once while a server hangs, and the latest request wins", async (context) => {
     let mode = "hang";
-    const sandbox = new Sandbox(context);
-    const { server } = setUp(context, { launch: () => sandbox.server(`--initialize=${mode}`) });
+    const { server, sandbox, lines } = setUp(context, {
+      launch: () => sandbox.server(`--initialize=${mode}`),
+    });
     const first = server.start();
     await sandbox.waitForPids(1);
     mode = "reply";
@@ -137,6 +137,7 @@ describe.concurrent("createLanguageServer", () => {
     expect(all).toEqual([{ status: "running" }, { status: "running" }, { status: "running" }]);
     expect(performance.now() - from).toBeLessThan(10_000); // Half the start timeout.
     expect(sandbox.pids()).toHaveLength(2);
+    expect(lines.join("\n")).not.toContain("failed"); // Cancelling a start is not a problem.
     await server.dispose();
     expect(await sandbox.survivors()).toEqual([]);
   });
@@ -146,8 +147,9 @@ describe.concurrent("createLanguageServer", () => {
     ["error", "refusing to initialize"],
     ["garbage", "connection failed"],
   ])("explains a start that fails: %s", async ([mode = "", message = ""], context) => {
-    const sandbox = new Sandbox(context);
-    const { server } = setUp(context, { launch: () => sandbox.server(`--initialize=${mode}`) });
+    const { server, sandbox } = setUp(context, {
+      launch: () => sandbox.server(`--initialize=${mode}`),
+    });
     expect(await server.start()).toMatchObject({
       status: "failed",
       reason: "start-failed",
@@ -166,9 +168,10 @@ describe.concurrent("createLanguageServer", () => {
   });
 
   it("reports a server that disappears after it worked", async (context) => {
-    const sandbox = new Sandbox(context);
     let command = process.execPath;
-    const { server } = setUp(context, { launch: () => ({ ...sandbox.server(), command }) });
+    const { server, sandbox } = setUp(context, {
+      launch: () => ({ ...sandbox.server(), command }),
+    });
     await started(server);
     command = join(sandbox.directory, "uninstalled");
     await server.session?.sendNotification("fake/crash");
@@ -179,8 +182,7 @@ describe.concurrent("createLanguageServer", () => {
 
   it("restarts after a crash with fresh arguments, handlers and start hooks", async (context) => {
     let launches = 0;
-    const sandbox = new Sandbox(context);
-    const { server } = setUp(context, {
+    const { server, sandbox } = setUp(context, {
       launch: () => sandbox.server(`--tag=${String(++launches)}`),
     });
     const hello: unknown[] = [];
@@ -231,9 +233,8 @@ describe.concurrent("createLanguageServer", () => {
   });
 
   it("disposes a server that ignores everything within five seconds", async (context) => {
-    const sandbox = new Sandbox(context);
     const args = ["--shutdown=hang", "--sigterm=ignore", "--eof=ignore", "--child"];
-    const { server } = setUp(context, { launch: () => sandbox.server(...args) });
+    const { server, sandbox } = setUp(context, { launch: () => sandbox.server(...args) });
     await started(server);
     await sandbox.waitForPids(2);
     const from = performance.now();
@@ -309,8 +310,7 @@ describe.concurrent("createLanguageServer", () => {
   });
 
   it("rejects requests in flight when the server ignores shutdown", async (context) => {
-    const sandbox = new Sandbox(context);
-    const { server } = setUp(context, { launch: () => sandbox.server("--shutdown=hang") });
+    const { server, sandbox } = setUp(context, { launch: () => sandbox.server("--shutdown=hang") });
     await started(server);
     const outcome = server.session?.sendRequest("fake/hang").then(
       () => "answered",
@@ -352,8 +352,7 @@ describe.concurrent("createLanguageServer", () => {
   });
 
   it.runIf(canClosePipes)("restarts a server that stops reading", async (context) => {
-    const sandbox = new Sandbox(context);
-    const { server } = setUp(context, { launch: () => sandbox.server("--eof=ignore") });
+    const { server, sandbox } = setUp(context, { launch: () => sandbox.server("--eof=ignore") });
     await started(server);
     const { session } = server;
     const again = when(server, (state) => state.status === "running");

@@ -55,10 +55,10 @@ export class FakeProcess implements ServerProcess {
     this.signals.push("kill");
   }
 
-  exit(code = 1): void {
+  exit(code: number | null = 1, signal: NodeJS.Signals | null = null): void {
     if (this.alive) {
       this.alive = false;
-      this.onExit({ code, signal: null });
+      this.onExit({ code, signal });
     }
   }
 }

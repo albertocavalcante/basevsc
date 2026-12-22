@@ -80,7 +80,7 @@ class QuietClient extends LanguageClient {
     showNotification: boolean | "force" = true
   ): void {
     if (this.signal.aborted) {
-      this.info(message, data, false);
+      this.debug(message, data, false); // Expected, so it should not look like a problem.
     } else {
       // The library uses "force" only for start, restart and connection problems.
       super.error(message, data, showNotification === "force" ? false : showNotification);

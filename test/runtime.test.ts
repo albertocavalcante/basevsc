@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { startTimeoutMs } from "../src/server/runtime.ts";
-import { FakeWorld } from "./fakes.ts";
+import { FakeWorld, silentLog } from "./fakes.ts";
 
 function fail(): never {
   throw new Error("Channel has been closed");
@@ -90,6 +90,28 @@ describe("ServerRuntime", () => {
     void world.runtime.restart();
     expect(signal?.aborted).toBe(true);
     expect(world.launches).toHaveLength(1);
+  });
+
+  it("logs why it restarts a server, even if the connection breaks first", async () => {
+    const world = new FakeWorld();
+    const warnings: string[] = [];
+    world.log = {
+      ...silentLog,
+      warn: (message) => {
+        warnings.push(message);
+      },
+    };
+    void world.runtime.start();
+    await world.becomeReady();
+    world.connections[0]?.lose("the connection was closed");
+    world.processes[0]?.exit(null, "SIGSEGV");
+    await world.becomeReady();
+    void world.runtime.restart();
+    await world.cooperate();
+    expect(world.processes).toHaveLength(3);
+    expect(warnings).toEqual([
+      "Restarting the language server: the connection was closed; was ended by SIGSEGV",
+    ]);
   });
 
   it("reports a process that survives being killed, and starts once it is gone", async () => {
