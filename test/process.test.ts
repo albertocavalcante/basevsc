@@ -1,10 +1,11 @@
-import { realpathSync } from "node:fs";
+import { realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PassThrough, type Stream } from "node:stream";
 import { describe, expect, it } from "vitest";
 import { MAX_LINE_LENGTH, readLines } from "../src/server/lines.ts";
 import {
   createSpawner,
+  isMissing,
   type LaunchSpec,
   type ProcessExit,
   type ServerProcess,
@@ -49,6 +50,16 @@ describe.concurrent("createSpawner", () => {
     const { server, exit } = launch(new Sandbox(context), { command: "no-such-language-server" });
     expect(server.pid).toBeUndefined();
     expect((await exit).error?.message).toContain("ENOENT");
+    expect(isMissing("no-such-language-server", await exit)).toBe(true);
+  });
+
+  it.runIf(process.platform !== "win32")("knows a script from its interpreter", async (context) => {
+    const sandbox = new Sandbox(context);
+    const command = join(sandbox.directory, "script");
+    writeFileSync(command, "#!/no/such/interpreter\n", { mode: 0o755 });
+    const { exit } = launch(sandbox, { command });
+    expect((await exit).error?.message).toContain("ENOENT");
+    expect(isMissing(command, await exit)).toBe(false);
   });
 
   it("refuses a relative path, which would depend on the working directory", (context) => {

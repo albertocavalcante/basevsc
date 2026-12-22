@@ -156,6 +156,27 @@ describe.concurrent("createLanguageServer", () => {
     expect(await sandbox.survivors()).toEqual([]);
   });
 
+  it("tells a missing server from one that fails", async (context) => {
+    const { server } = setUp(context, { launch: () => ({ command: "no-such-language-server" }) });
+    expect(await server.start()).toEqual({
+      status: "failed",
+      reason: "not-found",
+      message: "Language server not found: no-such-language-server",
+    });
+  });
+
+  it("reports a server that disappears after it worked", async (context) => {
+    const sandbox = new Sandbox(context);
+    let command = process.execPath;
+    const { server } = setUp(context, { launch: () => ({ ...sandbox.server(), command }) });
+    await started(server);
+    command = join(sandbox.directory, "uninstalled");
+    await server.session?.sendNotification("fake/crash");
+    await vi.waitFor(() => {
+      expect(server.state).toMatchObject({ status: "failed", reason: "not-found" });
+    });
+  });
+
   it("restarts after a crash with fresh arguments, handlers and start hooks", async (context) => {
     let launches = 0;
     const sandbox = new Sandbox(context);

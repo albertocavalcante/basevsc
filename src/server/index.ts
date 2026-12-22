@@ -14,7 +14,6 @@ import { createSpawner, type LaunchSpec } from "./process.ts";
 import { ServerRuntime, type ServerState } from "./runtime.ts";
 
 export type { ClientOptions, ServerSession } from "./client.ts";
-export type { FailureReason } from "./lifecycle.ts";
 export { readLines } from "./lines.ts";
 export type { Disposable } from "./listeners.ts";
 export type { Log } from "./log.ts";
@@ -22,11 +21,16 @@ export type { LaunchSpec } from "./process.ts";
 export {
   DEFAULT_START_TIMEOUT_SECONDS,
   MAX_START_TIMEOUT_SECONDS,
+  type ServerFailure,
   type ServerState,
 } from "./runtime.ts";
 
 export interface LanguageServerOptions {
-  /** The client library reads its trace verbosity from the setting `<id>.trace.server`. */
+  /**
+   * The client library reads its trace verbosity from the setting
+   * `<id>.trace.server`, but only while the level of the trace channel, `log` by
+   * default, is Trace. "off" then means "messages".
+   */
   readonly id: string;
   /** Shown to users. */
   readonly name: string;

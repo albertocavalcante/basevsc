@@ -40,6 +40,7 @@ Read on 2026-12-22 from GitHub `main`: GVY at `7b79776`, Sky at `56ccbbe`. Sky h
 - **Sky:** a wrapper script that does not `exec` is no longer a gap on macOS. The library ends the whole process group.
 - **Both:** they must use `vscode-languageclient` 12. See the risk below.
 - **Both:** a server that crashes before it ever worked is not retried.
+- **Both:** `<id>.trace.server` only has an effect while the log level of the output channel is Trace, and "off" then means "messages". This comes with client 12.
 - **Both:** on macOS and Linux the server runs in its own process group, and anything left in that group is killed when it exits. A daemon meant to outlive the server must start its own session; whether GVY's Gradle daemons do was not tested.
 
 ## Risk of moving to `vscode-languageclient` 12
