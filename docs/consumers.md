@@ -50,4 +50,4 @@ Read on 2026-12-22 from GitHub `main`: GVY at `7b79776`, Sky at `56ccbbe`. Sky h
 | GVY       | 11   | Low    | The published type definitions of 11.0.1 and 12.0.0 are identical. Only two code files differ, both for glob patterns. GVY's lockfile resolves to 11.0.1. An earlier version of this library's client tests passed on both (2026-12-22). Check file-operation and file-watching patterns |
 | Sky       | 9    | Medium | Version 10 brought the breaking changes: channels must be `LogOutputChannel` (Sky's already is), the package uses `exports` (check `moduleResolution`), and some protocol types changed. Sky uses little of the API. It also needs a newer minimum VS Code                               |
 
-Neither extension was built or run with version 12.
+Sky's move to version 12 was tried in VS Code 1.107 and 1.148 on macOS. GVY was not built or run with it.
