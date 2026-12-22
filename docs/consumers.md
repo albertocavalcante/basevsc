@@ -35,7 +35,7 @@ Read on 2026-12-22 from GitHub `main`: GVY at `7b79776`, Sky at `56ccbbe`. Sky h
 
 - **GVY:** `groovy.server.startTimeoutSeconds: 0` can no longer mean "no limit". The extension can map it to the 10-minute maximum.
 - **GVY:** finding and checking Java now counts towards the start timeout.
-- **Sky:** its minimum VS Code version rises from 1.85 to 1.144, the version GVY already requires. The minimum is meant to keep moving up.
+- **Sky:** its minimum VS Code version rises from 1.85 to 1.107.
 - **Sky:** since #539 `skyls` runs in the home directory; here it would run in extension storage. A relative `server.path` is refused instead of resolved, and a relative `SKY_CONFIG` resolves against that directory.
 - **Sky:** a wrapper script that does not `exec` is no longer a gap on macOS. The library ends the whole process group.
 - **Both:** they must use `vscode-languageclient` 12. See the risk below.
