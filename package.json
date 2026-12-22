@@ -1,6 +1,6 @@
 {
   "name": "basevsc",
-  "version": "0.0.0",
+  "version": "0.1.0-alpha.1",
   "private": true,
   "description": "The shared base of my VS Code extensions.",
   "license": "Apache-2.0",
@@ -19,6 +19,7 @@
   "scripts": {
     "check": "node scripts/check.ts",
     "build": "tsc -p tsconfig.build.json",
+    "package": "node scripts/package.ts",
     "format": "prettier --write .",
     "test": "vitest run"
   },

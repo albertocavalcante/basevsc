@@ -1,12 +1,31 @@
 # basevsc
 
-The shared base of my VS Code extensions. Each part is imported on its own, so an extension only gets the dependencies of the parts it uses. It is not on npm yet and cannot be installed.
+The shared base of my VS Code extensions. Each part is imported on its own, so an extension only gets the dependencies of the parts it uses.
 
 | Part             | What it does                                    | Needs                                                  |
 | ---------------- | ----------------------------------------------- | ------------------------------------------------------ |
 | `basevsc/server` | Starts, stops and restarts the language server. | `vscode-languageclient` 12, installed by the extension |
 
 Code belongs here once two extensions need it.
+
+## Installing it
+
+Each version is a tarball on the [releases page](https://github.com/albertocavalcante/basevsc/releases). Add its URL to the extension's `package.json`, then run `pnpm install`:
+
+```json
+"dependencies": {
+  "basevsc": "https://github.com/albertocavalcante/basevsc/releases/download/v0.1.0-alpha.1/basevsc-0.1.0-alpha.1.tgz",
+  "vscode-languageclient": "^12.0.0"
+}
+```
+
+pnpm and npm record the tarball's SHA-512 in the lockfile, so commit it. Later installs from that lockfile fail if the file changes.
+
+Why not another way:
+
+- **npm:** too early, while the API still changes.
+- **A Git dependency:** the repository has no built files, and pnpm does not run a dependency's build unless the extension allows it.
+- **GitHub Packages:** needs a token to install even a public package.
 
 ## `basevsc/server`
 
@@ -51,6 +70,10 @@ All decisions about the server are in [`src/server/lifecycle.ts`](src/server/lif
 | Client    | The real `vscode-languageclient` 12, with a stand-in for the `vscode` module                                  |
 
 CI runs on Linux, macOS and Windows. **Not tested yet:** running inside VS Code, and on Windows a server that closes its pipes but keeps running, or one behind a wrapper script.
+
+### Releasing
+
+Change `version` in `package.json` through a pull request, then push the matching tag, such as `v0.1.0-alpha.1`. The [release workflow](.github/workflows/release.yml) runs every check, tries the package (`pnpm package`) and publishes it. `private` stays `true`, so nothing can reach npm by accident.
 
 More: [design](docs/design.md) and [what GVY and Sky need](docs/consumers.md).
 
