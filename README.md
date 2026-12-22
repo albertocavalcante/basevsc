@@ -15,7 +15,7 @@ Each version is a tarball on the [releases page](https://github.com/albertocaval
 
 ```json
 "dependencies": {
-  "basevsc": "https://github.com/albertocavalcante/basevsc/releases/download/v0.1.0-alpha.1/basevsc-0.1.0-alpha.1.tgz",
+  "basevsc": "https://github.com/albertocavalcante/basevsc/releases/download/v0.1.0-alpha.2/basevsc-0.1.0-alpha.2.tgz",
   "vscode-languageclient": "^12.0.0"
 }
 ```
@@ -97,7 +97,7 @@ CI runs on Linux, macOS and Windows. **Not tested yet:** the server part inside 
 
 ### Releasing
 
-Change `version` in `package.json` and the URL above through a pull request, then push the matching tag, such as `v0.1.0-alpha.1`. The [release workflow](.github/workflows/release.yml) runs every check, tries the package (`pnpm package`) and publishes it. `private` stays `true`, so nothing can reach npm by accident.
+Change `version` in `package.json` and the URL above through a pull request, then push the matching tag, such as `v0.1.0-alpha.2`. The [release workflow](.github/workflows/release.yml) runs every check, tries the package (`pnpm package`) and publishes it. `private` stays `true`, so nothing can reach npm by accident.
 
 More: [design](docs/design.md) and [what GVY and Sky need](docs/consumers.md).
 
