@@ -161,6 +161,12 @@ function collect(...chunks: (string | Buffer)[]): Promise<string[]> {
   });
 }
 
+it("does not take an empty pid file for a process", (context) => {
+  const sandbox = new Sandbox(context);
+  writeFileSync(join(sandbox.directory, "pids"), "");
+  expect(sandbox.pids()).toEqual([]);
+});
+
 describe("readLines", () => {
   it("joins chunks, splits lines and keeps the last one", async () => {
     const euro = Buffer.from("€");

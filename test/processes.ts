@@ -49,7 +49,9 @@ export class Sandbox {
 
   pids(): number[] {
     try {
-      return readFileSync(this.pidFile, "utf8").trim().split("\n").map(Number);
+      // The file is empty if a server was killed before it could write. That must
+      // not become pid 0, which stands for the process group of the tests.
+      return readFileSync(this.pidFile, "utf8").split("\n").filter(Boolean).map(Number);
     } catch {
       return [];
     }
