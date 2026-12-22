@@ -73,7 +73,7 @@ const timers = {
 };
 
 export default defineConfig({
-  ignorePatterns: ["/dist/", "/test/fake-vscode.cjs"],
+  ignorePatterns: ["/dist/", "/release/", "/test/fake-vscode.cjs"],
   options: { typeAware: true, denyWarnings: true, reportUnusedDisableDirectives: "error" },
   plugins: ["typescript", "oxc", "unicorn", "import", "promise", "node", "vitest"],
   // Whole categories, so that new rules apply as soon as Oxlint adds them.
