@@ -8,7 +8,7 @@ import type { LaunchSpec } from "../src/server/process.ts";
 
 const fakeServer = fileURLToPath(new URL("../src/server/testing/fake-server.ts", import.meta.url));
 
-/** On Windows, a Node server that closes its own pipes keeps them open for the other side. */
+/** Node cannot close its own standard pipes on Windows. */
 export const canClosePipes = process.platform !== "win32";
 
 export function isAlive(pid: number): boolean {

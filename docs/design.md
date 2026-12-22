@@ -33,7 +33,8 @@ flowchart LR
 
 - The exploration covers decisions, not the adapters. Those are tested with real processes and random event orders.
 - On Windows both signals end the process by force, because a console process there has none it can handle.
-- On Windows, the library does not end children that are still running after the server exits by itself.
+- On Windows, children still running once the server has exited are not ended, even after a clean shutdown.
+- On Windows, a `.cmd` or `.bat` file cannot be the server command, because that needs a shell.
 - If a server stops in the middle of a message, `vscode-jsonrpc` keeps a 10 second timer running.
 
 ## Versions

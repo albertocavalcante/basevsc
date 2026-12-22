@@ -50,7 +50,7 @@ All decisions about the server are in [`src/server/lifecycle.ts`](src/server/lif
 | Processes | Real processes and a [fake server](src/server/testing/fake-server.ts) that hangs, crashes and ignores signals |
 | Client    | The real `vscode-languageclient` 12, with a stand-in for the `vscode` module                                  |
 
-CI runs on Linux, macOS and Windows. **Not tested yet:** running inside VS Code, and a server on Windows that closes its pipes but keeps running.
+CI runs on Linux, macOS and Windows. **Not tested yet:** running inside VS Code, and on Windows a server that closes its pipes but keeps running, or one behind a wrapper script.
 
 More: [design](docs/design.md) and [what GVY and Sky need](docs/consumers.md).
 

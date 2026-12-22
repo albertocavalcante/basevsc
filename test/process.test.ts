@@ -119,14 +119,18 @@ describe.concurrent("createSpawner", () => {
     expect(await sandbox.survivors()).toEqual([]);
   });
 
-  it("kills children that outlive the server", async (context) => {
-    const sandbox = new Sandbox(context);
-    const { server, exit } = launch(sandbox, sandbox.server("--child"));
-    await sandbox.waitForPids(2);
-    server.stdin.end();
-    expect((await exit).code).toBe(0);
-    expect(await sandbox.survivors()).toEqual([]);
-  });
+  // On Windows this proves nothing: the library does not do it, and Node ends its own children.
+  it.skipIf(process.platform === "win32")(
+    "kills children that outlive the server",
+    async (context) => {
+      const sandbox = new Sandbox(context);
+      const { server, exit } = launch(sandbox, sandbox.server("--child"));
+      await sandbox.waitForPids(2);
+      server.stdin.end();
+      expect((await exit).code).toBe(0);
+      expect(await sandbox.survivors()).toEqual([]);
+    }
+  );
 });
 
 function collect(...chunks: (string | Buffer)[]): Promise<string[]> {
