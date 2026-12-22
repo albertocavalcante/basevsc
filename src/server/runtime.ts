@@ -291,12 +291,20 @@ export class ServerRuntime<C extends Connection> {
     if (ended.signal.aborted) {
       return; // Already reported as gone, so nothing may be spawned any more.
     }
-    generation.process = this.options.spawn(spec, (exit) => {
-      if (isMissing(spec.command, exit)) {
+    const noteMissing = (error: unknown): void => {
+      if (isMissing(spec, error)) {
         generation.missingCommand = spec.command;
       }
-      this.exited(generation, exit);
-    });
+    };
+    try {
+      generation.process = this.options.spawn(spec, (exit) => {
+        noteMissing(exit.error);
+        this.exited(generation, exit);
+      });
+    } catch (error) {
+      noteMissing(error); // Node reports some spawn errors by throwing.
+      throw error;
+    }
     generation.connection = this.options.connect(generation.process, ended.signal, (detail) => {
       generation.problems.push(detail);
       this.dispatch({ type: "broken", gen });

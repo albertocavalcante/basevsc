@@ -4,8 +4,8 @@ import {
   execFile,
   spawn,
 } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";
-import { basename, isAbsolute } from "node:path";
+import { existsSync, mkdirSync, statSync } from "node:fs";
+import { basename, delimiter, isAbsolute, join } from "node:path";
 import type { Readable, Writable } from "node:stream";
 
 /** How to run the server. It must speak the protocol over stdin and stdout. */
@@ -48,12 +48,42 @@ export type SpawnServer = (spec: LaunchSpec, onExit: (exit: ProcessExit) => void
 const STDERR_DRAIN_MS = 500;
 
 /**
- * The error is the same when a script exists but its interpreter does not. For
- * a bare name, which was looked up on PATH, there is no telling which it was.
+ * Whether starting it failed because the command does not exist.
+ *
+ * The error alone does not tell. A script whose interpreter is missing gives
+ * ENOENT too, and on POSIX one unusable entry of PATH turns "not found" into
+ * EACCES or ENOTDIR. So this looks for the file: one that exists has another
+ * problem, which must stay visible. A folder that cannot be read hides whether
+ * it contains a bare name, which then counts as missing.
  */
-export function isMissing(command: string, { error }: ProcessExit): boolean {
-  const notFound = error !== undefined && "code" in error && error.code === "ENOENT";
-  return notFound && !(isAbsolute(command) && existsSync(command));
+export function isMissing({ command, env = process.env }: LaunchSpec, error: unknown): boolean {
+  const code = spawnErrorCode(error);
+  if (isAbsolute(command)) {
+    return code === "ENOENT" && !existsSync(command);
+  }
+  if (process.platform === "win32") {
+    return code === "ENOENT"; // Windows skips unusable entries and also tries extensions.
+  }
+  const folders = env["PATH"]?.split(delimiter) ?? [];
+  return (
+    (code === "ENOENT" || code === "EACCES" || code === "ENOTDIR") &&
+    !folders.some((folder) => isFile(join(folder, command)))
+  );
+}
+
+/** Other errors, for example from creating the working directory, say nothing about the command. */
+function spawnErrorCode(error: unknown): unknown {
+  const isSpawnError =
+    error instanceof Error && "syscall" in error && String(error.syscall).startsWith("spawn");
+  return isSpawnError && "code" in error ? error.code : undefined;
+}
+
+function isFile(path: string): boolean {
+  try {
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
 }
 
 export function describeExit(exit: ProcessExit): string {

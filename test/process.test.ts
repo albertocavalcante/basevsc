@@ -1,4 +1,4 @@
-import { realpathSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, realpathSync, rmdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PassThrough, type Stream } from "node:stream";
 import { describe, expect, it } from "vitest";
@@ -28,6 +28,15 @@ function launch(
   return { server, exit };
 }
 
+/** Why the process could not be created, however Node reports that. */
+async function launchError(sandbox: Sandbox, spec: LaunchSpec): Promise<unknown> {
+  try {
+    return (await launch(sandbox, spec).exit).error;
+  } catch (error) {
+    return error;
+  }
+}
+
 function happened(stream: Stream, event: "close" | "data"): Promise<void> {
   return new Promise((resolve) => {
     stream.once(event, () => {
@@ -47,10 +56,11 @@ async function text(server: ServerProcess): Promise<string> {
 
 describe.concurrent("createSpawner", () => {
   it("reports a missing executable as an exit", async (context) => {
-    const { server, exit } = launch(new Sandbox(context), { command: "no-such-language-server" });
+    const spec = { command: "no-such-language-server" };
+    const { server, exit } = launch(new Sandbox(context), spec);
     expect(server.pid).toBeUndefined();
     expect((await exit).error?.message).toContain("ENOENT");
-    expect(isMissing("no-such-language-server", await exit)).toBe(true);
+    expect(isMissing(spec, (await exit).error)).toBe(true);
   });
 
   it.runIf(process.platform !== "win32")("knows a script from its interpreter", async (context) => {
@@ -59,7 +69,57 @@ describe.concurrent("createSpawner", () => {
     writeFileSync(command, "#!/no/such/interpreter\n", { mode: 0o755 });
     const { exit } = launch(sandbox, { command });
     expect((await exit).error?.message).toContain("ENOENT");
-    expect(isMissing(command, await exit)).toBe(false);
+    expect(isMissing({ command }, (await exit).error)).toBe(false);
+  });
+
+  it.runIf(process.platform !== "win32").for<[string, boolean, (bin: string) => void]>([
+    [
+      "an unreadable folder",
+      true,
+      (bin) => {
+        chmodSync(bin, 0);
+      },
+    ],
+    [
+      "a file instead of a folder",
+      true,
+      (bin) => {
+        rmdirSync(bin);
+        writeFileSync(bin, "");
+      },
+    ],
+    [
+      "a folder with its name",
+      true,
+      (bin) => {
+        mkdirSync(join(bin, "fake"));
+      },
+    ],
+    [
+      "a file that is not executable",
+      false,
+      (bin) => {
+        writeFileSync(join(bin, "fake"), "");
+      },
+    ],
+    [
+      "a script without its interpreter",
+      false,
+      (bin) => {
+        writeFileSync(join(bin, "fake"), "#!/no/such/interpreter\n", { mode: 0o755 });
+      },
+    ],
+  ])("looks for a bare name on a PATH with %s", async ([, missing, prepare], context) => {
+    const sandbox = new Sandbox(context);
+    const bin = join(sandbox.directory, "bin");
+    mkdirSync(bin);
+    prepare(bin);
+    const spec = { command: "fake", env: { PATH: `/usr/bin:${bin}` } };
+    const error = await launchError(sandbox, spec);
+    const result = isMissing(spec, error);
+    chmodSync(bin, 0o700); // So that the sandbox can be removed.
+    expect(error).toBeInstanceOf(Error);
+    expect(result).toBe(missing);
   });
 
   it("refuses a relative path, which would depend on the working directory", (context) => {
