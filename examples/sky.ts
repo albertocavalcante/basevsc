@@ -1,15 +1,42 @@
 /** How Sky would use the library: one binary, no middleware. */
 import * as vscode from "vscode";
-import { createLanguageServer, type LanguageServer } from "../src/server/index.ts";
+import {
+  createLanguageServer,
+  type LanguageServer,
+  type ServerState,
+} from "../src/server/index.ts";
+import { createStatusItem, type Status } from "../src/status/index.ts";
 
 let server: LanguageServer | undefined;
 
 const settings = (): vscode.WorkspaceConfiguration =>
   vscode.workspace.getConfiguration("sky-starlark");
 
+function toStatus(state: ServerState): Status {
+  switch (state.status) {
+    case "running":
+      return { kind: "ready" };
+    case "starting":
+      return { kind: "busy", text: "Starting" };
+    case "stopping":
+      return { kind: "busy", text: "Stopping" };
+    case "stopped":
+      return { kind: "stopped" };
+    case "failed":
+      return { kind: "error", detail: state.message };
+  }
+}
+
 export function activate(context: vscode.ExtensionContext): void {
   const log = vscode.window.createOutputChannel("Sky - Starlark", { log: true });
-  const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
+  const status = createStatusItem({
+    id: "sky-starlark.status",
+    name: "Sky",
+    actions: () => [
+      { icon: "output", label: "Open Log", command: "sky-starlark.openLog" },
+      { icon: "debug-restart", label: "Restart Server", command: "sky-starlark.restartServer" },
+    ],
+  });
   const files = vscode.workspace.createFileSystemWatcher("**/*.{bzl,star,sky}");
   const debug = context.extensionMode === vscode.ExtensionMode.Development;
 
@@ -42,9 +69,10 @@ export function activate(context: vscode.ExtensionContext): void {
     status,
     files,
     sky.onDidChangeState((state) => {
-      status.text = state.status === "running" ? "$(check) Sky" : `$(circle-slash) Sky`;
-      status.tooltip = state.status === "failed" ? state.message : state.status;
-      status.show();
+      status.set(toStatus(state));
+    }),
+    vscode.commands.registerCommand("sky-starlark.openLog", () => {
+      log.show();
     }),
     vscode.commands.registerCommand("sky-starlark.restartServer", () => sky.restart())
   );

@@ -2,9 +2,10 @@
 
 The shared base of my VS Code extensions. Each part is imported on its own, so an extension only gets the dependencies of the parts it uses.
 
-| Part             | What it does                                    | Needs                                                  |
-| ---------------- | ----------------------------------------------- | ------------------------------------------------------ |
-| `basevsc/server` | Starts, stops and restarts the language server. | `vscode-languageclient` 12, installed by the extension |
+| Part             | What it does                                                              | Needs                                                  |
+| ---------------- | ------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `basevsc/server` | Starts, stops and restarts the language server.                           | `vscode-languageclient` 12, installed by the extension |
+| `basevsc/status` | Shows the extension's state in the status bar, with a tooltip and a menu. |                                                        |
 
 Code belongs here once two extensions need it.
 
@@ -54,6 +55,28 @@ Complete examples: [Sky](examples/sky.ts) and [GVY](examples/gvy.ts).
 - A server that crashes after it worked is restarted up to 4 times, with fresh settings each time. One that never worked is not retried.
 - The server runs outside the workspace unless you choose a directory.
 
+## `basevsc/status`
+
+```ts
+import { createStatusItem } from "basevsc/status";
+
+const status = createStatusItem({
+  id: "groovy.status",
+  name: "Groovy",
+  visible: (editor) => editor?.document.languageId === "groovy",
+  actions: () => [
+    { icon: "output", label: "Open Logs", command: "groovy.openLogs" },
+    { icon: "debug-restart", label: "Restart Server", command: "groovy.restartServer" },
+  ],
+});
+context.subscriptions.push(status);
+status.set({ kind: "busy", text: "Indexing", detail: "23 of 456 files" });
+```
+
+- `ready`, `busy`, `warning`, `error` and `stopped` look the same in every extension. `icon` replaces the usual one.
+- The actions fill both the tooltip and the menu that opens on click. The tooltip can run nothing else.
+- Screen readers get the state in words.
+
 ## Working on it
 
 ```bash
@@ -62,14 +85,15 @@ pnpm check
 
 All decisions about the server are in [`src/server/lifecycle.ts`](src/server/lifecycle.ts), a pure function. The tests explore every state it can reach and plant bugs that the exploration must catch. To change behaviour, change that function and its rules in [`test/explore.ts`](test/explore.ts) first. `src/server/runtime.ts` only carries out what it decides.
 
-| Part      | Tested with                                                                                                   |
-| --------- | ------------------------------------------------------------------------------------------------------------- |
-| Lifecycle | Every reachable state, plus planted bugs                                                                      |
-| Runtime   | Random event orders with a fake process and clock                                                             |
-| Processes | Real processes and a [fake server](src/server/testing/fake-server.ts) that hangs, crashes and ignores signals |
-| Client    | The real `vscode-languageclient` 12, with a stand-in for the `vscode` module                                  |
+| Part       | Tested with                                                                                                   |
+| ---------- | ------------------------------------------------------------------------------------------------------------- |
+| Lifecycle  | Every reachable state, plus planted bugs                                                                      |
+| Runtime    | Random event orders with a fake process and clock                                                             |
+| Processes  | Real processes and a [fake server](src/server/testing/fake-server.ts) that hangs, crashes and ignores signals |
+| Client     | The real `vscode-languageclient` 12, with a stand-in for the `vscode` module                                  |
+| Status bar | A stand-in for the `vscode` module, and by hand in VS Code 1.148                                              |
 
-CI runs on Linux, macOS and Windows. **Not tested yet:** running inside VS Code, and on Windows a server that closes its pipes but keeps running, or one behind a wrapper script.
+CI runs on Linux, macOS and Windows. **Not tested yet:** the server part inside VS Code, and on Windows a server that closes its pipes but keeps running, or one behind a wrapper script.
 
 ### Releasing
 

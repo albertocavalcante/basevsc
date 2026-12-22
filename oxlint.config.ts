@@ -181,6 +181,16 @@ export default defineConfig({
       },
     },
     {
+      // An extension without a language server uses this part too.
+      files: ["src/status/**"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          { patterns: [processes, timers, { group: ["vscode-*", "**/server/**"] }] },
+        ],
+      },
+    },
+    {
       // The lifecycle is pure.
       files: ["src/server/lifecycle.ts"],
       rules: { "no-restricted-imports": ["error", { patterns: [{ regex: ".*" }] }] },
