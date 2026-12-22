@@ -47,8 +47,13 @@ export type SpawnServer = (spec: LaunchSpec, onExit: (exit: ProcessExit) => void
 /** How long to keep reading a dead server's last log lines if a child still holds the pipe. */
 const STDERR_DRAIN_MS = 500;
 
-export function isMissingCommand({ error }: ProcessExit): boolean {
-  return error !== undefined && "code" in error && error.code === "ENOENT";
+/**
+ * The error is the same when a script exists but its interpreter does not. For
+ * a bare name, which was looked up on PATH, there is no telling which it was.
+ */
+export function isMissing(command: string, { error }: ProcessExit): boolean {
+  const notFound = error !== undefined && "code" in error && error.code === "ENOENT";
+  return notFound && !(isAbsolute(command) && existsSync(command));
 }
 
 export function describeExit(exit: ProcessExit): string {

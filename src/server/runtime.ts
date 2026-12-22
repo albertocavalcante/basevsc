@@ -14,24 +14,25 @@ import { type Disposable, Listeners } from "./listeners.ts";
 import { describeError, type Log, tolerantLog } from "./log.ts";
 import {
   describeExit,
-  isMissingCommand,
+  isMissing,
   type LaunchSpec,
   type ProcessExit,
   type ServerProcess,
   type SpawnServer,
 } from "./process.ts";
 
-/**
- * "not-found" means that the command does not exist, and "stuck" that the
- * process is still alive after being killed.
- */
-type Problem = FailureReason | "not-found" | "stuck";
+export type ServerFailure =
+  | FailureReason
+  /** The command does not exist. */
+  | "not-found"
+  /** The process is still alive after being killed. */
+  | "stuck";
 
 export type ServerState =
   | { readonly status: "stopped" | "starting" | "running" | "stopping" }
   | {
       readonly status: "failed";
-      readonly reason: Problem;
+      readonly reason: ServerFailure;
       readonly message: string;
     };
 
@@ -285,7 +286,7 @@ export class ServerRuntime<C extends Connection> {
       return; // Already reported as gone, so nothing may be spawned any more.
     }
     generation.process = this.options.spawn(spec, (exit) => {
-      if (isMissingCommand(exit)) {
+      if (isMissing(spec.command, exit)) {
         generation.missingCommand = spec.command;
       }
       this.exited(generation, exit);
@@ -361,13 +362,16 @@ export class ServerRuntime<C extends Connection> {
         return { status: "stopping" };
       case "failed":
       case "stuck": {
-        const reason = this.problem(phase, failure);
+        const reason = this.failureReason(phase, failure);
         return { status: "failed", reason, message: this.explain(reason) };
       }
     }
   }
 
-  private problem(phase: "failed" | "stuck", failure: FailureReason | undefined): Problem {
+  private failureReason(
+    phase: "failed" | "stuck",
+    failure: FailureReason | undefined
+  ): ServerFailure {
     // A stuck server may also have a failure, but being stuck matters more.
     if (phase === "stuck" || failure === undefined) {
       return "stuck";
@@ -375,7 +379,7 @@ export class ServerRuntime<C extends Connection> {
     return this.current?.missingCommand === undefined ? failure : "not-found";
   }
 
-  private explain(reason: Problem): string {
+  private explain(reason: ServerFailure): string {
     const problem = [...new Set(this.current?.problems)].join("; ");
     switch (reason) {
       case "start-timeout":
