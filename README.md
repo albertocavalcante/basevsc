@@ -24,7 +24,7 @@ pnpm and npm record the tarball's SHA-512 in the lockfile, so commit it. Later i
 Why not another way:
 
 - **npm:** too early, while the API still changes.
-- **A Git dependency:** the repository has no built files, and pnpm does not run a dependency's build unless the extension allows it.
+- **A Git dependency:** the repository has no built files. Building on install would not help, because pnpm skips a dependency's build unless the extension allows it.
 - **GitHub Packages:** needs a token to install even a public package.
 
 ## `basevsc/server`
@@ -73,7 +73,7 @@ CI runs on Linux, macOS and Windows. **Not tested yet:** running inside VS Code,
 
 ### Releasing
 
-Change `version` in `package.json` through a pull request, then push the matching tag, such as `v0.1.0-alpha.1`. The [release workflow](.github/workflows/release.yml) runs every check, tries the package (`pnpm package`) and publishes it. `private` stays `true`, so nothing can reach npm by accident.
+Change `version` in `package.json` and the URL above through a pull request, then push the matching tag, such as `v0.1.0-alpha.1`. The [release workflow](.github/workflows/release.yml) runs every check, tries the package (`pnpm package`) and publishes it. `private` stays `true`, so nothing can reach npm by accident.
 
 More: [design](docs/design.md) and [what GVY and Sky need](docs/consumers.md).
 

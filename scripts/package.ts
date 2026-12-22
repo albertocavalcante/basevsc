@@ -39,6 +39,20 @@ function checkFiles(): void {
   );
 }
 
+/** This repository has more packages installed than an extension would. */
+function checkImports(): void {
+  const declared = new Set(["vscode", ...Object.keys(manifest.peerDependencies)]);
+  for (const file of globSync("dist/**/*.js")) {
+    for (const [, imported = ""] of readFileSync(file, "utf8").matchAll(/from "([^."][^"]*)"/gu)) {
+      const [dependency = ""] = imported.split("/");
+      assert.ok(
+        imported.startsWith("node:") || declared.has(dependency),
+        `${file} imports ${imported}, which package.json does not declare`
+      );
+    }
+  }
+}
+
 /** An extension with the tarball installed. Its other dependencies come from this repository. */
 function install(): void {
   mkdirSync(installed, { recursive: true });
@@ -67,7 +81,7 @@ function checkTypes(): void {
     `${consumer}/tsconfig.json`,
     JSON.stringify({
       extends: "../../tsconfig.json",
-      compilerOptions: { rootDir: "." },
+      compilerOptions: { rootDir: ".", skipLibCheck: false, allowImportingTsExtensions: false },
       include: ["*.ts"],
     })
   );
@@ -76,6 +90,7 @@ function checkTypes(): void {
 
 pack();
 checkFiles();
+checkImports();
 install();
 checkEntries();
 checkTypes();
