@@ -79,8 +79,10 @@ class QuietClient extends LanguageClient {
     data?: unknown,
     showNotification: boolean | "force" = true
   ): void {
-    if (this.signal.aborted) {
-      this.info(message, data, false);
+    if (this.signal.aborted && data !== undefined) {
+      this.debug(message, data, false); // The library cannot reach a server that is going away.
+    } else if (this.signal.aborted) {
+      this.info(message, data, false); // Could be the last words of the server itself.
     } else {
       // The library uses "force" only for start, restart and connection problems.
       super.error(message, data, showNotification === "force" ? false : showNotification);
@@ -152,7 +154,9 @@ function reportLoss(onLost: (detail: string) => void): ErrorHandler {
     },
     closed: () => {
       onLost("the connection was closed");
-      return { action: CloseAction.DoNotRestart, handled: true };
+      // The library's own message would say that the server will not be restarted.
+      const message = "The connection to the language server was closed";
+      return { action: CloseAction.DoNotRestart, handled: true, message };
     },
   };
 }

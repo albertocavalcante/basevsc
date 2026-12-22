@@ -93,6 +93,8 @@ interface Generation<C> {
   connection: C | undefined;
   /** Why it stopped working, for the failure message. */
   readonly problems: string[];
+  /** The signals we sent to end the process. */
+  readonly sent: NodeJS.Signals[];
   /** The command, if it does not exist. */
   missingCommand: string | undefined;
 }
@@ -210,6 +212,9 @@ export class ServerRuntime<C extends Connection> {
       // Fixed until the next phase: late events would only add noise to a failure message.
       this.reported = this.describe(after);
     }
+    if (after.gen !== before.gen && after.crashes > 0) {
+      this.log.warn(`Restarting the language server: ${this.problems()}`);
+    }
     const usable = after.phase === "starting" || after.phase === "running";
     if (this.current !== undefined && (!usable || after.gen !== this.current.gen)) {
       this.current.ended.abort();
@@ -264,6 +269,7 @@ export class ServerRuntime<C extends Connection> {
       process: undefined,
       connection: undefined,
       problems: [],
+      sent: [],
       missingCommand: undefined,
     };
     this.current = generation;
@@ -300,7 +306,7 @@ export class ServerRuntime<C extends Connection> {
 
   private exited(generation: Generation<C>, exit: ProcessExit): void {
     // Being ended by our own signal explains nothing.
-    if (!generation.ended.signal.aborted || exit.signal === null) {
+    if (exit.signal === null || !generation.sent.includes(exit.signal)) {
       generation.problems.push(describeExit(exit));
     }
     this.dispatch({ type: "exited", gen: generation.gen });
@@ -322,6 +328,7 @@ export class ServerRuntime<C extends Connection> {
     if (generation.process === undefined) {
       this.dispatch({ type: "exited", gen: generation.gen }); // Cancelled during `launch`.
     } else {
+      generation.sent.push(how === "terminate" ? "SIGTERM" : "SIGKILL");
       generation.process[how]();
     }
   }
@@ -379,19 +386,23 @@ export class ServerRuntime<C extends Connection> {
     return this.current?.missingCommand === undefined ? failure : "not-found";
   }
 
+  /** What went wrong with the current process, in the order it was noticed. */
+  private problems(): string {
+    return [...new Set(this.current?.problems)].join("; ");
+  }
+
   private explain(reason: ServerFailure): string {
-    const problem = [...new Set(this.current?.problems)].join("; ");
     switch (reason) {
       case "start-timeout":
         return `Language server did not start within ${String(this.timeoutMs / 1000)} seconds`;
       case "not-found":
         return `Language server not found: ${String(this.current?.missingCommand)}`;
       case "start-failed":
-        return `Language server failed to start: ${problem}`;
+        return `Language server failed to start: ${this.problems()}`;
       case "stuck":
         return `Language server process ${String(this.current?.process?.pid)} could not be killed`;
       case "crash-limit":
-        return `Language server failed ${String(MAX_AUTOMATIC_RESTARTS + 1)} times in a row: ${problem}`;
+        return `Language server failed ${String(MAX_AUTOMATIC_RESTARTS + 1)} times in a row: ${this.problems()}`;
     }
   }
 }
