@@ -92,7 +92,7 @@ describe("ServerRuntime", () => {
     expect(world.launches).toHaveLength(1);
   });
 
-  it("logs why it restarts a server, even if the connection breaks first", async () => {
+  it.for(["SIGSEGV", "SIGKILL"] as const)("logs that %s caused a restart", async (signal) => {
     const world = new FakeWorld();
     const warnings: string[] = [];
     world.log = {
@@ -104,13 +104,13 @@ describe("ServerRuntime", () => {
     void world.runtime.start();
     await world.becomeReady();
     world.connections[0]?.lose("the connection was closed");
-    world.processes[0]?.exit(null, "SIGSEGV");
+    world.processes[0]?.exit(null, signal);
     await world.becomeReady();
     void world.runtime.restart();
     await world.cooperate();
     expect(world.processes).toHaveLength(3);
     expect(warnings).toEqual([
-      "Restarting the language server: the connection was closed; was ended by SIGSEGV",
+      `Restarting the language server: the connection was closed; was ended by ${signal}`,
     ]);
   });
 

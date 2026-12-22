@@ -12,6 +12,7 @@ import {
   type ServerSession,
   type ServerState,
 } from "../src/server/index.ts";
+import { recordingLog } from "./fakes.ts";
 import { canClosePipes, Sandbox } from "./processes.ts";
 
 const { shown } = createRequire(import.meta.url)("./fake-vscode.cjs") as { shown: string[] };
@@ -22,7 +23,6 @@ interface Info {
   readonly args: readonly string[];
 }
 
-/** `closeLog` makes every write fail, like the log channel of a deactivated extension. */
 function setUp(
   context: TestContext,
   options: Partial<LanguageServerOptions> = {}
@@ -34,25 +34,7 @@ function setUp(
   closeLog: () => void;
 } {
   const sandbox = new Sandbox(context);
-  const lines: string[] = [];
-  let closed = false;
-  const write = (message: string): void => {
-    if (closed) {
-      throw new Error("Channel has been closed");
-    }
-    lines.push(message);
-  };
-  const log = {
-    logLevel: 3,
-    onDidChangeLogLevel: () => ({ dispose: () => undefined }),
-    trace: write,
-    debug: () => undefined,
-    info: write,
-    warn: write,
-    error: write,
-    append: write,
-    appendLine: write,
-  } as unknown as LogOutputChannel;
+  const { lines, log, closeLog } = recordingLog();
   const storage = { fsPath: join(sandbox.directory, "storage") };
   const server = createLanguageServer({
     id: "fake",
@@ -67,9 +49,6 @@ function setUp(
   context.onTestFinished(async () => {
     await server.dispose();
   });
-  const closeLog = (): void => {
-    closed = true;
-  };
   return { server, sandbox, lines, log, closeLog };
 }
 
@@ -182,7 +161,7 @@ describe.concurrent("createLanguageServer", () => {
 
   it("restarts after a crash with fresh arguments, handlers and start hooks", async (context) => {
     let launches = 0;
-    const { server, sandbox } = setUp(context, {
+    const { server, sandbox, lines } = setUp(context, {
       launch: () => sandbox.server(`--tag=${String(++launches)}`),
     });
     const hello: unknown[] = [];
@@ -203,6 +182,8 @@ describe.concurrent("createLanguageServer", () => {
     expect(after.args).toContain("--tag=2");
     expect(hello).toEqual([{ pid: before.pid }, { pid: after.pid }]);
     expect(sessions.map((session) => session.signal.aborted)).toEqual([true, false]);
+    const restarts = lines.filter((line) => /restart/iu.test(line));
+    expect(restarts).toEqual([expect.stringMatching(/^Restarting .*exited with code/u)]);
     await server.dispose();
     expect(await sandbox.survivors()).toEqual([]);
   });

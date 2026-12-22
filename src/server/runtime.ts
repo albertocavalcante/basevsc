@@ -93,6 +93,8 @@ interface Generation<C> {
   connection: C | undefined;
   /** Why it stopped working, for the failure message. */
   readonly problems: string[];
+  /** The signals we sent to end the process. */
+  readonly sent: NodeJS.Signals[];
   /** The command, if it does not exist. */
   missingCommand: string | undefined;
 }
@@ -267,6 +269,7 @@ export class ServerRuntime<C extends Connection> {
       process: undefined,
       connection: undefined,
       problems: [],
+      sent: [],
       missingCommand: undefined,
     };
     this.current = generation;
@@ -303,8 +306,7 @@ export class ServerRuntime<C extends Connection> {
 
   private exited(generation: Generation<C>, exit: ProcessExit): void {
     // Being ended by our own signal explains nothing.
-    const isOurs = exit.signal === "SIGTERM" || exit.signal === "SIGKILL";
-    if (!generation.ended.signal.aborted || !isOurs) {
+    if (exit.signal === null || !generation.sent.includes(exit.signal)) {
       generation.problems.push(describeExit(exit));
     }
     this.dispatch({ type: "exited", gen: generation.gen });
@@ -326,6 +328,7 @@ export class ServerRuntime<C extends Connection> {
     if (generation.process === undefined) {
       this.dispatch({ type: "exited", gen: generation.gen }); // Cancelled during `launch`.
     } else {
+      generation.sent.push(how === "terminate" ? "SIGTERM" : "SIGKILL");
       generation.process[how]();
     }
   }

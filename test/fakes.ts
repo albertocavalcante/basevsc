@@ -1,5 +1,6 @@
 import { PassThrough } from "node:stream";
 import { setImmediate } from "node:timers/promises";
+import type { LogOutputChannel } from "vscode";
 import type { Log } from "../src/server/log.ts";
 import type { LaunchSpec, ProcessExit, ServerProcess } from "../src/server/process.ts";
 import { type Connection, ServerRuntime } from "../src/server/runtime.ts";
@@ -11,6 +12,36 @@ export const silentLog: Log = {
   warn: () => undefined,
   error: () => undefined,
 };
+
+/**
+ * Collects everything but debug lines, which report expected trouble. `closeLog` makes every
+ * write fail, like the log channel of a deactivated extension.
+ */
+export function recordingLog(): { lines: string[]; log: LogOutputChannel; closeLog: () => void } {
+  const lines: string[] = [];
+  let closed = false;
+  const write = (message: string): void => {
+    if (closed) {
+      throw new Error("Channel has been closed");
+    }
+    lines.push(message);
+  };
+  const log = {
+    logLevel: 3,
+    onDidChangeLogLevel: () => ({ dispose: () => undefined }),
+    trace: write,
+    debug: () => undefined,
+    info: write,
+    warn: write,
+    error: write,
+    append: write,
+    appendLine: write,
+  } as unknown as LogOutputChannel;
+  const closeLog = (): void => {
+    closed = true;
+  };
+  return { lines, log, closeLog };
+}
 
 /** A promise that the test settles. */
 class Answer<T> {
