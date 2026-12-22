@@ -47,6 +47,10 @@ export type SpawnServer = (spec: LaunchSpec, onExit: (exit: ProcessExit) => void
 /** How long to keep reading a dead server's last log lines if a child still holds the pipe. */
 const STDERR_DRAIN_MS = 500;
 
+export function isMissingCommand({ error }: ProcessExit): boolean {
+  return error !== undefined && "code" in error && error.code === "ENOENT";
+}
+
 export function describeExit(exit: ProcessExit): string {
   if (exit.error !== undefined) {
     return `could not be started: ${exit.error.message}`;

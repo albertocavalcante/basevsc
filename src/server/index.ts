@@ -26,7 +26,11 @@ export {
 } from "./runtime.ts";
 
 export interface LanguageServerOptions {
-  /** The client library reads its trace verbosity from the setting `<id>.trace.server`. */
+  /**
+   * The client library reads its trace verbosity from the setting
+   * `<id>.trace.server`, but only while the level of `log` is Trace. "off" then
+   * means "messages".
+   */
   readonly id: string;
   /** Shown to users. */
   readonly name: string;
