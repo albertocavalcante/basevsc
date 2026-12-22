@@ -32,7 +32,8 @@ export class Sandbox {
       for (const pid of this.alive()) {
         process.kill(pid, "SIGKILL");
       }
-      rmSync(this.directory, { recursive: true, force: true });
+      // Windows keeps the working directory of a killed process busy for a moment.
+      rmSync(this.directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     });
   }
 
