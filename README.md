@@ -15,12 +15,12 @@ Each version is a tarball on the [releases page](https://github.com/albertocaval
 
 ```json
 "dependencies": {
-  "basevsc": "https://github.com/albertocavalcante/basevsc/releases/download/v0.1.0-alpha.2/basevsc-0.1.0-alpha.2.tgz",
+  "basevsc": "https://github.com/albertocavalcante/basevsc/releases/download/v0.1.0-alpha.3/basevsc-0.1.0-alpha.3.tgz",
   "vscode-languageclient": "^12.0.0"
 }
 ```
 
-pnpm and npm record the tarball's SHA-512 in the lockfile, so commit it. Later installs from that lockfile fail if the file changes.
+pnpm and npm record the tarball's SHA-512 in the lockfile, so commit it. Later installs from that lockfile fail if the file changes. From `v0.1.0-alpha.3` on, GitHub also refuses to change or replace a published release.
 
 Why not another way:
 
@@ -93,11 +93,11 @@ All decisions about the server are in [`src/server/lifecycle.ts`](src/server/lif
 | Client     | The real `vscode-languageclient` 12, with a stand-in for the `vscode` module                                  |
 | Status bar | A stand-in for the `vscode` module, and by hand in VS Code 1.148                                              |
 
-CI runs on Linux, macOS and Windows. **Not tested yet:** the server part inside VS Code, and on Windows a server that closes its pipes but keeps running, or one behind a wrapper script.
+CI runs on Linux, macOS and Windows. Sky has run the server part in VS Code 1.107 and 1.148 on macOS. **Not tested yet:** the server part inside VS Code on Linux and Windows, and on Windows a server that closes its pipes but keeps running, or one behind a wrapper script.
 
 ### Releasing
 
-Change `version` in `package.json` and the URL above through a pull request, then push the matching tag, such as `v0.1.0-alpha.2`. The [release workflow](.github/workflows/release.yml) runs every check, tries the package (`pnpm package`) and publishes it. `private` stays `true`, so nothing can reach npm by accident.
+Change `version` in `package.json` and the URL above through a pull request, then push the matching tag, such as `v0.1.0-alpha.3`. The [release workflow](.github/workflows/release.yml) runs every check, tries the package (`pnpm package`) and publishes it. A published version is final, so fix a bad one with a new version. `private` stays `true`, so nothing can reach npm by accident.
 
 More: [design](docs/design.md) and [what GVY and Sky need](docs/consumers.md).
 
