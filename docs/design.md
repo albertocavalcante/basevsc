@@ -39,6 +39,8 @@ flowchart LR
 
 ## Versions
 
-Dependencies stay at their newest version, and extensions are upgraded with them. The minimum VS Code version moves up over time; raise `@types/vscode` with it, so that using a newer API fails the type check.
+Dependencies stay at their newest version, and extensions are upgraded with them. The exception is `@types/vscode`, which stays at the minimum VS Code version, so that using a newer API fails the type check.
+
+The minimum is 1.107 because Antigravity 2.10 is built on it (December 2026). Raise both once Antigravity moves on.
 
 [What GVY and Sky need](consumers.md) compares the extensions this was designed for.

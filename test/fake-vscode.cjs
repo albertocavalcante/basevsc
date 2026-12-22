@@ -66,7 +66,7 @@ const unused = Object.fromEntries(
 module.exports = {
   ...unused,
   shown,
-  version: "1.144.0",
+  version: "1.107.0",
   EventEmitter,
   CancellationTokenSource: class {
     token = { isCancellationRequested: false, onCancellationRequested: disposable };
