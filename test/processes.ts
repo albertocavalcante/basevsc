@@ -8,6 +8,9 @@ import type { LaunchSpec } from "../src/server/process.ts";
 
 const fakeServer = fileURLToPath(new URL("../src/server/testing/fake-server.ts", import.meta.url));
 
+/** Node cannot close its own standard pipes on Windows. */
+export const canClosePipes = process.platform !== "win32";
+
 export function isAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);

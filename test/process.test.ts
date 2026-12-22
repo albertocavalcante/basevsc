@@ -9,7 +9,11 @@ import {
   type ProcessExit,
   type ServerProcess,
 } from "../src/server/process.ts";
-import { Sandbox } from "./processes.ts";
+import { canClosePipes, Sandbox } from "./processes.ts";
+
+/** Windows has no signals: a process that was killed just has an exit code. */
+const killed: ProcessExit =
+  process.platform === "win32" ? { code: 1, signal: null } : { code: null, signal: "SIGKILL" };
 
 function launch(
   sandbox: Sandbox,
@@ -58,7 +62,7 @@ describe.concurrent("createSpawner", () => {
     expect(() => launch(sandbox, { ...sandbox.server(), cwd })).toThrow("working directory");
   });
 
-  it("survives writing to a server that no longer reads", async (context) => {
+  it.runIf(canClosePipes)("survives writing to a server that no longer reads", async (context) => {
     const { server, exit } = launch(new Sandbox(context), {
       command: process.execPath,
       args: ["-e", "require('fs').closeSync(0); console.log('closed'); setTimeout(() => {}, 9999)"],
@@ -68,7 +72,7 @@ describe.concurrent("createSpawner", () => {
     server.stdin.write("x");
     await failed; // Without a listener the error would fail the whole test run.
     server.kill();
-    expect((await exit).signal).toBe("SIGKILL");
+    expect(await exit).toEqual(killed);
   });
 
   it("survives an error on stderr", async (context) => {
@@ -77,7 +81,7 @@ describe.concurrent("createSpawner", () => {
     server.stderr.destroy(new Error("broken pipe"));
     await happened(server.stderr, "close");
     server.kill();
-    expect((await exit).signal).toBe("SIGKILL");
+    expect(await exit).toEqual(killed);
   });
 
   it("runs outside the workspace and with only the given environment", async (context) => {
@@ -111,18 +115,22 @@ describe.concurrent("createSpawner", () => {
     await sandbox.waitForPids(2);
     server.terminate();
     server.kill();
-    expect((await exit).signal).toBe("SIGKILL");
+    expect(await exit).toEqual(killed);
     expect(await sandbox.survivors()).toEqual([]);
   });
 
-  it("kills children that outlive the server", async (context) => {
-    const sandbox = new Sandbox(context);
-    const { server, exit } = launch(sandbox, sandbox.server("--child"));
-    await sandbox.waitForPids(2);
-    server.stdin.end();
-    expect((await exit).code).toBe(0);
-    expect(await sandbox.survivors()).toEqual([]);
-  });
+  // On Windows this proves nothing: the library does not do it, and Node ends its own children.
+  it.skipIf(process.platform === "win32")(
+    "kills children that outlive the server",
+    async (context) => {
+      const sandbox = new Sandbox(context);
+      const { server, exit } = launch(sandbox, sandbox.server("--child"));
+      await sandbox.waitForPids(2);
+      server.stdin.end();
+      expect((await exit).code).toBe(0);
+      expect(await sandbox.survivors()).toEqual([]);
+    }
+  );
 });
 
 function collect(...chunks: (string | Buffer)[]): Promise<string[]> {
