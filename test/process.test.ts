@@ -56,7 +56,7 @@ describe.concurrent("createSpawner", () => {
   it.runIf(process.platform !== "win32")("knows a script from its interpreter", async (context) => {
     const sandbox = new Sandbox(context);
     const command = join(sandbox.directory, "script");
-    writeFileSync(command, "#!/no/such/interpreter", { mode: 0o755 });
+    writeFileSync(command, "#!/no/such/interpreter\n", { mode: 0o755 });
     const { exit } = launch(sandbox, { command });
     expect((await exit).error?.message).toContain("ENOENT");
     expect(isMissing(command, await exit)).toBe(false);
