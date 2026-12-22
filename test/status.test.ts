@@ -2,9 +2,29 @@ import type { TextEditor } from "vscode";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createStatusItem, type Status, type StatusItemOptions } from "../src/status/index.ts";
 
+/** An event that tests fire. */
+const createEvent = vi.hoisted(() => () => {
+  const listeners = new Set<() => void>();
+  return {
+    listeners,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return {
+        dispose: () => {
+          listeners.delete(listener);
+        },
+      };
+    },
+    fire: () => {
+      for (const listener of listeners) {
+        listener();
+      }
+    },
+  };
+});
+
 /** What the user sees and does. */
 const ui = vi.hoisted(() => {
-  const changed = new Set<() => void>();
   const item: {
     text: string;
     shown: boolean;
@@ -15,15 +35,8 @@ const ui = vi.hoisted(() => {
     accessibilityInformation?: { label: string };
   } = { text: "", shown: false, disposed: false };
   return {
-    changed,
-    onChange: (listener: () => void) => {
-      changed.add(listener);
-      return {
-        dispose: () => {
-          changed.delete(listener);
-        },
-      };
-    },
+    editorChanged: createEvent(),
+    settingsChanged: createEvent(),
     item,
     editor: undefined as TextEditor | undefined,
     commands: new Map<string, () => unknown>(),
@@ -71,14 +84,14 @@ vi.mock("vscode", () => {
           hide: () => (ui.item.shown = false),
           dispose: () => (ui.item.disposed = true),
         }),
-      onDidChangeActiveTextEditor: ui.onChange,
+      onDidChangeActiveTextEditor: ui.editorChanged.subscribe,
       showQuickPick: (items: { label: string }[], options: { placeHolder: string }) => {
         ui.menu.placeHolder = options.placeHolder;
         ui.menu.labels = items.map((item) => item.label);
         return Promise.resolve(items.find((item) => item.label === ui.menu.pick));
       },
     },
-    workspace: { onDidChangeConfiguration: ui.onChange },
+    workspace: { onDidChangeConfiguration: ui.settingsChanged.subscribe },
   };
 });
 
@@ -93,16 +106,12 @@ const create = (options: Partial<StatusItemOptions> = {}): ReturnType<typeof cre
     ...options,
   });
 
-function notifyChange(): void {
-  for (const listener of ui.changed) {
-    listener();
-  }
-}
-
 describe("createStatusItem", () => {
   beforeEach(() => {
     ui.commands.clear();
-    ui.changed.clear();
+    ui.editorChanged.listeners.clear();
+    ui.settingsChanged.listeners.clear();
+    Object.assign(ui.item, { text: "", shown: false, disposed: false });
     ui.editor = undefined;
     ui.menu.pick = undefined;
   });
@@ -113,7 +122,7 @@ describe("createStatusItem", () => {
       { kind: "busy", text: "Indexing", detail: "23 of\n456 files" },
       "$(loading~spin) Groovy: Indexing",
       undefined,
-      "Groovy: Indexing. 23 of 456 files",
+      "Groovy: Working, Indexing. 23 of 456 files",
     ],
     [
       { kind: "warning", text: "No JDK" },
@@ -124,11 +133,22 @@ describe("createStatusItem", () => {
     [{ kind: "error" }, "$(error) Groovy", "statusBarItem.errorBackground", "Groovy: Error"],
     [{ kind: "stopped" }, "$(stop-circle) Groovy", undefined, "Groovy: Stopped"],
     [{ kind: "ready", icon: "eye" }, "$(eye) Groovy", undefined, "Groovy: Ready"],
+    [
+      { kind: "ready", text: "$(error)" },
+      String.raw`$(pass-filled) Groovy: \$(error)`,
+      undefined,
+      "Groovy: Ready, $(error)",
+    ],
   ])("shows %o", ([status, text, background, spoken]) => {
     create().set(status);
     expect(ui.item.text).toBe(text);
     expect(ui.item.backgroundColor?.id).toBe(background);
     expect(ui.item.accessibilityInformation?.label).toBe(spoken);
+  });
+
+  it("starts as stopped and visible", () => {
+    create();
+    expect(ui.item).toMatchObject({ text: "$(stop-circle) Groovy", shown: true });
   });
 
   it("offers the actions in the tooltip, which can run nothing else", () => {
@@ -169,19 +189,26 @@ describe("createStatusItem", () => {
   });
 
   it("is visible only where it is wanted", () => {
-    create({ visible: (editor) => editor?.document.languageId === "groovy" });
+    let wanted = true;
+    const status = create({
+      visible: (editor) => wanted && editor?.document.languageId === "groovy",
+    });
     expect(ui.item.shown).toBe(false);
     ui.editor = { document: { languageId: "groovy" } } as TextEditor;
-    notifyChange();
+    ui.editorChanged.fire();
     expect(ui.item.shown).toBe(true);
-    ui.editor = undefined;
-    notifyChange();
+    wanted = false;
+    ui.settingsChanged.fire();
     expect(ui.item.shown).toBe(false);
+    wanted = true;
+    status.set({ kind: "ready" });
+    expect(ui.item.shown).toBe(true);
   });
 
   it("leaves nothing behind", () => {
     create().dispose();
     expect(ui.item.disposed).toBe(true);
-    expect(ui.commands.size + ui.changed.size).toBe(0);
+    expect(ui.commands.size).toBe(0);
+    expect(ui.editorChanged.listeners.size + ui.settingsChanged.listeners.size).toBe(0);
   });
 });

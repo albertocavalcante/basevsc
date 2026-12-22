@@ -24,7 +24,7 @@ export interface StatusItemOptions {
   readonly name: string;
   /** What the user can do now. Never empty, and asked again for every status and menu. */
   readonly actions: () => readonly StatusAction[];
-  /** Asked again when the active editor or a setting changes. Always visible without it. */
+  /** Asked again when the status, the active editor or a setting changes. Always visible without it. */
   readonly visible?: (editor: vscode.TextEditor | undefined) => boolean;
 }
 
@@ -56,16 +56,6 @@ export function createStatusItem(options: StatusItemOptions): StatusItem {
   item.command = menu;
   let current: Status = { kind: "stopped" };
 
-  const set = (status: Status): void => {
-    current = status;
-    const look = looks[status.kind];
-    item.text = `$(${status.icon ?? look.icon}) ${summary(name, status.text)}`;
-    item.tooltip = tooltip(name, status, actions());
-    item.backgroundColor =
-      look.background === undefined ? undefined : new vscode.ThemeColor(look.background);
-    item.accessibilityInformation = { label: describe(name, status) };
-  };
-
   const updateVisibility = (): void => {
     if (visible(vscode.window.activeTextEditor)) {
       item.show();
@@ -74,14 +64,24 @@ export function createStatusItem(options: StatusItemOptions): StatusItem {
     }
   };
 
+  const set = (status: Status): void => {
+    const look = looks[status.kind];
+    item.tooltip = tooltip(name, status, actions()); // First, because `actions` may throw.
+    current = status;
+    item.text = `$(${status.icon ?? look.icon}) ${summary(name, status.text)}`;
+    item.backgroundColor =
+      look.background === undefined ? undefined : new vscode.ThemeColor(look.background);
+    item.accessibilityInformation = { label: describe(name, status) };
+    updateVisibility();
+  };
+
+  set(current);
   const subscriptions = [
     item,
     vscode.commands.registerCommand(menu, () => openMenu(describe(name, current), actions())),
     vscode.window.onDidChangeActiveTextEditor(updateVisibility),
     vscode.workspace.onDidChangeConfiguration(updateVisibility),
   ];
-  set(current);
-  updateVisibility();
 
   return {
     set,
@@ -93,16 +93,15 @@ export function createStatusItem(options: StatusItemOptions): StatusItem {
   };
 }
 
+/** `$(` in the text would show an icon. */
 function summary(name: string, text: string | undefined): string {
-  return text === undefined ? name : `${name}: ${text}`;
+  return text === undefined ? name : `${name}: ${text.replaceAll("$(", String.raw`\$(`)}`;
 }
 
 /** One line of words, because neither an icon nor a colour can be heard. */
 function describe(name: string, { kind, text, detail }: Status): string {
-  const look = looks[kind];
-  // Without its colour, a problem has to be called one.
-  const isProblem = look.background !== undefined;
-  const headline = isProblem && text !== undefined ? `${look.text}, ${text}` : (text ?? look.text);
+  const state = looks[kind].text;
+  const headline = text === undefined ? state : `${state}, ${text}`;
   const more = detail === undefined ? "" : `. ${detail.replaceAll(/\s+/gu, " ")}`;
   return `${name}: ${headline}${more}`;
 }
