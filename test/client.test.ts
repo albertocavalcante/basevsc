@@ -12,7 +12,7 @@ import {
   type ServerSession,
   type ServerState,
 } from "../src/server/index.ts";
-import { Sandbox } from "./processes.ts";
+import { canClosePipes, Sandbox } from "./processes.ts";
 
 const { shown } = createRequire(import.meta.url)("./fake-vscode.cjs") as { shown: string[] };
 
@@ -184,7 +184,7 @@ describe.concurrent("createLanguageServer", () => {
     expect(await sandbox.survivors()).toEqual([]);
   });
 
-  it.for(["garbage", "close"])(
+  it.for(canClosePipes ? ["garbage", "close"] : ["garbage"])(
     "replaces a server whose connection breaks: %s",
     async (how, context) => {
       const { server, sandbox } = setUp(context);
@@ -330,7 +330,7 @@ describe.concurrent("createLanguageServer", () => {
     expect(lines.join("\n")).not.toContain("did not shut down cleanly");
   });
 
-  it("restarts a server that stops reading", async (context) => {
+  it.runIf(canClosePipes)("restarts a server that stops reading", async (context) => {
     const sandbox = new Sandbox(context);
     const { server } = setUp(context, { launch: () => sandbox.server("--eof=ignore") });
     await started(server);
