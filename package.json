@@ -11,7 +11,8 @@
   "type": "module",
   "exports": {
     "./server": "./dist/server/index.js",
-    "./server/testing/fake-server": "./dist/server/testing/fake-server.js"
+    "./server/testing/fake-server": "./dist/server/testing/fake-server.js",
+    "./status": "./dist/status/index.js"
   },
   "files": [
     "dist"

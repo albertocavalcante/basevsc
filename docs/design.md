@@ -38,6 +38,15 @@ flowchart LR
 - On Windows, a `.cmd` or `.bat` file cannot be the server command, because that needs a shell.
 - If a server stops in the middle of a message, `vscode-jsonrpc` keeps a 10 second timer running.
 
+## The status bar part
+
+GVY and Bazelle each wrote the same status bar: an icon for each state, a tooltip with links, and a menu with the same links again. This part takes one list of actions and one status, and does the rest.
+
+- **An extension translates its own states.** This part does not know `ServerState`, so an extension without a language server can use it. [The Sky example](../examples/sky.ts) shows the translation.
+- **"Stopped" is not an error.** Stopping is often deliberate, so red is left for real errors.
+- **Text from a server is shown, never interpreted.** It is escaped, and the tooltip can only run the listed commands.
+- **Versions, progress and "when to show" settings stay in the extension.** They reach this part as `detail` and `visible`.
+
 ## Versions
 
 Dependencies stay at their newest version, and extensions are upgraded with them. The exception is `@types/vscode`, which stays at the minimum VS Code version, so that using a newer API fails the type check.
