@@ -75,7 +75,11 @@ status.set({ kind: "busy", text: "Indexing", detail: "23 of 456 files" });
 
 - `ready`, `busy`, `warning`, `error` and `stopped` look the same in every extension. `icon` replaces the usual one.
 - The actions fill both the tooltip and the menu that opens on click. The tooltip can run nothing else.
+- For a longer menu, an action can have a `description` and a `group`. `menuOnly` keeps it out of the tooltip, and only such an action can have `arguments`.
+- `click` returns another command for the click, for example from a setting. The menu stays available as the command `<id>.menu`.
 - Screen readers get the state in words.
+
+[The GVY example](examples/gvy-status.ts) uses all of it.
 
 ## Working on it
 
