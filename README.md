@@ -79,7 +79,7 @@ status.set({ kind: "busy", text: "Indexing", detail: "23 of 456 files" });
 - `click` returns another command for the click, for example from a setting. The menu stays available as the command `<id>.menu`.
 - Screen readers get the state in words.
 
-[The GVY example](examples/gvy-status.ts) uses all of it.
+[The GVY example](examples/gvy-status.ts) uses all the options for the menu and the click.
 
 ## Working on it
 
@@ -97,7 +97,7 @@ All decisions about the server are in [`src/server/lifecycle.ts`](src/server/lif
 | Client     | The real `vscode-languageclient` 12, with a stand-in for the `vscode` module                                  |
 | Status bar | A stand-in for the `vscode` module, and by hand in VS Code 1.148                                              |
 
-CI runs on Linux, macOS and Windows. Sky's extension ran the server part of `v0.1.0-alpha.1` in VS Code 1.107 and 1.148 on macOS. **Not tested yet:** the server part inside VS Code on Linux and Windows, and on Windows a server that closes its pipes but keeps running, or one behind a wrapper script.
+CI runs on Linux, macOS and Windows. Sky's extension ran the server part of `v0.1.0-alpha.1` in VS Code 1.107 and 1.148 on macOS. **Not tested yet:** the status bar with a real screen reader, on Linux and Windows, and in VS Code 1.107; the server part inside VS Code on Linux and Windows; and on Windows a server that closes its pipes but keeps running, or one behind a wrapper script.
 
 ### Releasing
 
