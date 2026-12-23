@@ -109,4 +109,4 @@ More: [design](docs/design.md) and [what GVY and Sky need](docs/consumers.md).
 
 [MIT](LICENSE). Versions up to `v0.1.0-alpha.4` were released under Apache-2.0.
 
-The package contains no third-party code. An extension that bundles it also bundles `vscode-languageclient` and its dependencies, so it must ship their licence texts together with this one.
+The package contains no third-party code. An extension that bundles it must ship this licence text. With `basevsc/server` it also bundles `vscode-languageclient` and its dependencies, whose licence texts it must ship too.
