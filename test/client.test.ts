@@ -146,6 +146,15 @@ describe.concurrent("createLanguageServer", () => {
     });
   });
 
+  it.runIf(process.platform !== "win32")(
+    "finds no server on a PATH that ends with a file",
+    async (context) => {
+      const env = { PATH: process.execPath };
+      const { server } = setUp(context, { launch: () => ({ command: "no-such-server", env }) });
+      expect(await server.start()).toMatchObject({ status: "failed", reason: "not-found" });
+    }
+  );
+
   it("reports a server that disappears after it worked", async (context) => {
     let command = process.execPath;
     const { server, sandbox } = setUp(context, {
