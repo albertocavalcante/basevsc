@@ -15,7 +15,7 @@ Each version is a tarball on the [releases page](https://github.com/albertocaval
 
 ```json
 "dependencies": {
-  "basevsc": "https://github.com/albertocavalcante/basevsc/releases/download/v0.1.0-alpha.3/basevsc-0.1.0-alpha.3.tgz",
+  "basevsc": "https://github.com/albertocavalcante/basevsc/releases/download/v0.1.0-alpha.4/basevsc-0.1.0-alpha.4.tgz",
   "vscode-languageclient": "^12.0.0"
 }
 ```
@@ -79,7 +79,7 @@ status.set({ kind: "busy", text: "Indexing", detail: "23 of 456 files" });
 - `click` returns another command for the click, for example from a setting. The menu stays available as the command `<id>.menu`.
 - Screen readers get the state in words.
 
-[The GVY example](examples/gvy-status.ts) uses all of it.
+[The GVY example](examples/gvy-status.ts) uses all the options for the menu and the click.
 
 ## Working on it
 
@@ -97,11 +97,11 @@ All decisions about the server are in [`src/server/lifecycle.ts`](src/server/lif
 | Client     | The real `vscode-languageclient` 12, with a stand-in for the `vscode` module                                  |
 | Status bar | A stand-in for the `vscode` module, and by hand in VS Code 1.148                                              |
 
-CI runs on Linux, macOS and Windows. Sky's extension ran the server part of `v0.1.0-alpha.1` in VS Code 1.107 and 1.148 on macOS. **Not tested yet:** the server part inside VS Code on Linux and Windows, and on Windows a server that closes its pipes but keeps running, or one behind a wrapper script.
+CI runs on Linux, macOS and Windows. Sky's extension ran the server part of `v0.1.0-alpha.1` in VS Code 1.107 and 1.148 on macOS. **Not tested yet:** the status bar with a real screen reader, on Linux and Windows, and in VS Code 1.107; the server part inside VS Code on Linux and Windows; and on Windows a server that closes its pipes but keeps running, or one behind a wrapper script.
 
 ### Releasing
 
-Change `version` in `package.json` and the URL above through a pull request, then push the matching tag, such as `v0.1.0-alpha.3`. The [release workflow](.github/workflows/release.yml) runs every check, tries the package (`pnpm package`) and publishes it. The files of a published version are final, so fix a bad one with a new version. `private` stays `true`, so nothing can reach npm by accident.
+Change `version` in `package.json` and the URL above through a pull request, then push the matching tag, such as `v0.1.0-alpha.4`. The [release workflow](.github/workflows/release.yml) runs every check, tries the package (`pnpm package`) and publishes it. The files of a published version are final, so fix a bad one with a new version. `private` stays `true`, so nothing can reach npm by accident.
 
 More: [design](docs/design.md) and [what GVY and Sky need](docs/consumers.md).
 
