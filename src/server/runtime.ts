@@ -10,11 +10,11 @@ import {
   step,
   type Timer,
 } from "./lifecycle.ts";
+import { CommandNotFoundError } from "./command.ts";
 import { type Disposable, Listeners } from "./listeners.ts";
 import { describeError, type Log, tolerantLog } from "./log.ts";
 import {
   describeExit,
-  isMissing,
   type LaunchSpec,
   type ProcessExit,
   type ServerProcess,
@@ -97,6 +97,12 @@ interface Generation<C> {
   readonly sent: NodeJS.Signals[];
   /** The command, if it does not exist. */
   missingCommand: string | undefined;
+}
+
+function noteMissing(generation: Generation<unknown>, error: unknown): void {
+  if (error instanceof CommandNotFoundError) {
+    generation.missingCommand = error.command;
+  }
 }
 
 export function startTimeoutMs(seconds: unknown): number {
@@ -279,6 +285,7 @@ export class ServerRuntime<C extends Connection> {
       },
       (error: unknown) => {
         generation.problems.push(describeError(error));
+        noteMissing(generation, error);
         // Without a process there is no exit to wait for.
         this.dispatch({ type: generation.process === undefined ? "exited" : "broken", gen });
       }
@@ -291,20 +298,9 @@ export class ServerRuntime<C extends Connection> {
     if (ended.signal.aborted) {
       return; // Already reported as gone, so nothing may be spawned any more.
     }
-    const noteMissing = (error: unknown): void => {
-      if (isMissing(spec, error)) {
-        generation.missingCommand = spec.command;
-      }
-    };
-    try {
-      generation.process = this.options.spawn(spec, (exit) => {
-        noteMissing(exit.error);
-        this.exited(generation, exit);
-      });
-    } catch (error) {
-      noteMissing(error); // Node reports some spawn errors by throwing.
-      throw error;
-    }
+    generation.process = this.options.spawn(spec, (exit) => {
+      this.exited(generation, exit);
+    });
     generation.connection = this.options.connect(generation.process, ended.signal, (detail) => {
       generation.problems.push(detail);
       this.dispatch({ type: "broken", gen });
@@ -317,6 +313,7 @@ export class ServerRuntime<C extends Connection> {
     if (exit.signal === null || !generation.sent.includes(exit.signal)) {
       generation.problems.push(describeExit(exit));
     }
+    noteMissing(generation, exit.error);
     this.dispatch({ type: "exited", gen: generation.gen });
   }
 

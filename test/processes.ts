@@ -1,4 +1,5 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
@@ -27,13 +28,13 @@ export class Sandbox {
 
   /** Concurrent tests must register clean-up on their own context. */
   constructor({ onTestFinished }: Pick<TestContext, "onTestFinished">) {
-    onTestFinished(() => {
+    onTestFinished(async () => {
       // A failing test must not leave servers behind either.
       for (const pid of this.alive()) {
         process.kill(pid, "SIGKILL");
       }
       // Windows keeps the working directory of a killed process busy for a moment.
-      rmSync(this.directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      await rm(this.directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     });
   }
 

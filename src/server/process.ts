@@ -4,9 +4,9 @@ import {
   execFile,
   spawn,
 } from "node:child_process";
-import { existsSync, mkdirSync, statSync } from "node:fs";
-import { basename, delimiter, isAbsolute, join } from "node:path";
+import { existsSync, mkdirSync } from "node:fs";
 import type { Readable, Writable } from "node:stream";
+import { checkCommand, explainSpawnError } from "./command.ts";
 
 /** How to run the server. It must speak the protocol over stdin and stdout. */
 export interface LaunchSpec {
@@ -47,45 +47,6 @@ export type SpawnServer = (spec: LaunchSpec, onExit: (exit: ProcessExit) => void
 /** How long to keep reading a dead server's last log lines if a child still holds the pipe. */
 const STDERR_DRAIN_MS = 500;
 
-/**
- * Whether starting it failed because the command does not exist.
- *
- * The error alone does not tell. A script whose interpreter is missing gives
- * ENOENT too, and on POSIX one unusable entry of PATH turns "not found" into
- * EACCES or ENOTDIR. So this looks for the file: one that exists has another
- * problem, which must stay visible. A folder that cannot be read hides whether
- * it contains a bare name, which then counts as missing.
- */
-export function isMissing({ command, env = process.env }: LaunchSpec, error: unknown): boolean {
-  const code = spawnErrorCode(error);
-  if (isAbsolute(command)) {
-    return code === "ENOENT" && !existsSync(command);
-  }
-  if (process.platform === "win32") {
-    return code === "ENOENT"; // Windows skips unusable entries and also tries extensions.
-  }
-  const folders = env["PATH"]?.split(delimiter) ?? [];
-  return (
-    (code === "ENOENT" || code === "EACCES" || code === "ENOTDIR") &&
-    !folders.some((folder) => isFile(join(folder, command)))
-  );
-}
-
-/** Other errors, for example from creating the working directory, say nothing about the command. */
-function spawnErrorCode(error: unknown): unknown {
-  const isSpawnError =
-    error instanceof Error && "syscall" in error && String(error.syscall).startsWith("spawn");
-  return isSpawnError && "code" in error ? error.code : undefined;
-}
-
-function isFile(path: string): boolean {
-  try {
-    return statSync(path).isFile();
-  } catch {
-    return false;
-  }
-}
-
 export function describeExit(exit: ProcessExit): string {
   if (exit.error !== undefined) {
     return `could not be started: ${exit.error.message}`;
@@ -93,12 +54,6 @@ export function describeExit(exit: ProcessExit): string {
   return exit.signal === null
     ? `exited with code ${String(exit.code)}`
     : `was ended by ${exit.signal}`;
-}
-
-function checkCommand(command: string): void {
-  if (!isAbsolute(command) && basename(command) !== command) {
-    throw new Error(`The server command must be an absolute path or a bare name, not "${command}"`);
-  }
 }
 
 function workingDirectory(chosen: string | undefined, fallback: string): string {
@@ -113,10 +68,9 @@ function workingDirectory(chosen: string | undefined, fallback: string): string 
   return chosen;
 }
 
-function startChild(spec: LaunchSpec, defaultCwd: string): ChildProcessWithoutNullStreams {
-  checkCommand(spec.command);
+function startChild(spec: LaunchSpec, cwd: string): ChildProcessWithoutNullStreams {
   const child: ChildProcess = spawn(spec.command, [...(spec.args ?? [])], {
-    cwd: workingDirectory(spec.cwd, defaultCwd),
+    cwd,
     env: spec.env ?? process.env,
     stdio: ["pipe", "pipe", "pipe"],
     windowsHide: true,
@@ -142,54 +96,70 @@ function hasPipes(child: ChildProcess): child is ChildProcessWithoutNullStreams 
 
 export function createSpawner(defaultCwd: string): SpawnServer {
   return (spec, onExit) => {
-    const child = startChild(spec, defaultCwd);
-    const { stdin, stdout, stderr } = child;
-    let gone = false;
-    const exited = (exit: ProcessExit): void => {
-      if (gone) {
-        return;
-      }
-      if (child.pid !== undefined) {
-        signalTree(child, child.pid, "SIGKILL"); // Children that outlived it.
-      }
-      gone = true;
-      stdin.destroy();
-      stdout.destroy();
-      const drained = setTimeout(() => {
-        stderr.destroy();
-      }, STDERR_DRAIN_MS);
-      stderr.once("close", () => {
-        clearTimeout(drained);
+    checkCommand(spec.command);
+    const cwd = workingDirectory(spec.cwd, defaultCwd);
+    const explain = (error: Error): Error => explainSpawnError(error, spec, cwd);
+    try {
+      return watch(startChild(spec, cwd), ({ error, ...exit }) => {
+        onExit(error === undefined ? exit : { ...exit, error: explain(error) });
       });
-      onExit(exit);
-    };
-    child.once("exit", (code, signal) => {
-      exited({ code, signal });
-    });
-    child.on("error", (error) => {
-      // Also emitted when a signal cannot be delivered; the process is alive then.
-      if (child.pid === undefined) {
-        exited({ code: null, signal: null, error });
-      }
-    });
+    } catch (error) {
+      // Node throws some errors of `spawn` instead of emitting them.
+      throw error instanceof Error ? explain(error) : error;
+    }
+  };
+}
 
-    const signal = (name: "SIGTERM" | "SIGKILL"): void => {
-      if (!gone && child.pid !== undefined) {
-        signalTree(child, child.pid, name);
-      }
-    };
-    return {
-      pid: child.pid,
-      stdin,
-      stdout,
-      stderr,
-      terminate: () => {
-        signal("SIGTERM");
-      },
-      kill: () => {
-        signal("SIGKILL");
-      },
-    };
+function watch(
+  child: ChildProcessWithoutNullStreams,
+  onExit: (exit: ProcessExit) => void
+): ServerProcess {
+  const { stdin, stdout, stderr } = child;
+  let gone = false;
+  const exited = (exit: ProcessExit): void => {
+    if (gone) {
+      return;
+    }
+    if (child.pid !== undefined) {
+      signalTree(child, child.pid, "SIGKILL"); // Children that outlived it.
+    }
+    gone = true;
+    stdin.destroy();
+    stdout.destroy();
+    const drained = setTimeout(() => {
+      stderr.destroy();
+    }, STDERR_DRAIN_MS);
+    stderr.once("close", () => {
+      clearTimeout(drained);
+    });
+    onExit(exit);
+  };
+  child.once("exit", (code, signal) => {
+    exited({ code, signal });
+  });
+  child.on("error", (error) => {
+    // Also emitted when a signal cannot be delivered; the process is alive then.
+    if (child.pid === undefined) {
+      exited({ code: null, signal: null, error });
+    }
+  });
+
+  const signal = (name: "SIGTERM" | "SIGKILL"): void => {
+    if (!gone && child.pid !== undefined) {
+      signalTree(child, child.pid, name);
+    }
+  };
+  return {
+    pid: child.pid,
+    stdin,
+    stdout,
+    stderr,
+    terminate: () => {
+      signal("SIGTERM");
+    },
+    kill: () => {
+      signal("SIGKILL");
+    },
   };
 }
 
