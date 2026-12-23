@@ -107,10 +107,8 @@ export function createStatusItem(options: StatusItemOptions): StatusItem {
     item,
     vscode.commands.registerCommand(menu, () => openMenu(describe(name, current), actions())),
     vscode.window.onDidChangeActiveTextEditor(updateVisibility),
-    vscode.workspace.onDidChangeConfiguration(() => {
-      updateClick();
-      updateVisibility();
-    }),
+    vscode.workspace.onDidChangeConfiguration(updateVisibility),
+    vscode.workspace.onDidChangeConfiguration(updateClick),
   ];
 
   return {
