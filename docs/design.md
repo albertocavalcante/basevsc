@@ -45,6 +45,7 @@ GVY and Bazelle each wrote the same status bar: an icon for each state, a toolti
 - **An extension translates its own states.** This part does not know `ServerState`, so an extension without a language server can use it. [The Sky example](../examples/sky.ts) shows the translation.
 - **"Stopped" is not an error.** Stopping is often deliberate, so red is left for real errors.
 - **Text from a server is shown, never interpreted.** It is escaped, and the tooltip can only run the listed commands.
+- **Arguments only in the menu.** VS Code trusts a tooltip with a command, not with particular arguments. So an action with arguments must be `menuOnly`, and the compiler checks it.
 - **Versions, progress and "when to show" settings stay in the extension.** They reach this part as `detail` and `visible`.
 
 ## Versions

@@ -1,6 +1,11 @@
 import type { TextEditor } from "vscode";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createStatusItem, type Status, type StatusItemOptions } from "../src/status/index.ts";
+import {
+  createStatusItem,
+  type Status,
+  type StatusAction,
+  type StatusItemOptions,
+} from "../src/status/index.ts";
 
 /** An event that tests fire. */
 const createEvent = vi.hoisted(() => () => {
@@ -23,6 +28,13 @@ const createEvent = vi.hoisted(() => () => {
   };
 });
 
+/** An entry of the menu, or a heading if it has a kind. */
+interface Row {
+  readonly label: string;
+  readonly kind?: number;
+  readonly description?: string;
+}
+
 /** What the user sees and does. */
 const ui = vi.hoisted(() => {
   const item: {
@@ -30,6 +42,7 @@ const ui = vi.hoisted(() => {
     shown: boolean;
     disposed: boolean;
     command?: string;
+    priority?: number;
     tooltip?: { value: string; isTrusted: unknown };
     backgroundColor?: { id: string };
     accessibilityInformation?: { label: string };
@@ -39,14 +52,15 @@ const ui = vi.hoisted(() => {
     settingsChanged: createEvent(),
     item,
     editor: undefined as TextEditor | undefined,
-    commands: new Map<string, () => unknown>(),
-    menu: { placeHolder: "", labels: [] as string[], pick: undefined as string | undefined },
+    commands: new Map<string, (...values: unknown[]) => unknown>(),
+    menu: { placeHolder: "", rows: [] as string[], pick: undefined as string | undefined },
   };
 });
 
 vi.mock("vscode", () => {
   return {
     StatusBarAlignment: { Left: 1 },
+    QuickPickItemKind: { Separator: -1 },
     ThemeColor: class {
       readonly id: string;
       constructor(id: string) {
@@ -68,26 +82,29 @@ vi.mock("vscode", () => {
       }
     },
     commands: {
-      registerCommand: (id: string, run: () => unknown) => {
+      registerCommand: (id: string, run: (...values: unknown[]) => unknown) => {
         ui.commands.set(id, run);
         return { dispose: () => ui.commands.delete(id) };
       },
-      executeCommand: (id: string) => ui.commands.get(id)?.(),
+      executeCommand: (id: string, ...values: unknown[]) => ui.commands.get(id)?.(...values),
     },
     window: {
       get activeTextEditor() {
         return ui.editor;
       },
-      createStatusBarItem: () =>
+      createStatusBarItem: (_id: string, _alignment: number, priority?: number) =>
         Object.assign(ui.item, {
+          priority,
           show: () => (ui.item.shown = true),
           hide: () => (ui.item.shown = false),
           dispose: () => (ui.item.disposed = true),
         }),
       onDidChangeActiveTextEditor: ui.editorChanged.subscribe,
-      showQuickPick: (items: { label: string }[], options: { placeHolder: string }) => {
+      showQuickPick: (items: Row[], options: { placeHolder: string }) => {
         ui.menu.placeHolder = options.placeHolder;
-        ui.menu.labels = items.map((item) => item.label);
+        ui.menu.rows = items.map(({ label, kind, description = "" }) =>
+          kind === undefined ? `${label} ${description}`.trim() : `--- ${label}`
+        );
         return Promise.resolve(items.find((item) => item.label === ui.menu.pick));
       },
     },
@@ -174,7 +191,7 @@ describe("createStatusItem", () => {
     ui.menu.pick = "$(debug-restart) Restart";
     await ui.commands.get(ui.item.command ?? "")?.();
     expect(ui.menu.placeHolder).toBe("Groovy: Ready");
-    expect(ui.menu.labels).toEqual(["$(output) Open Logs", "$(debug-restart) Restart"]);
+    expect(ui.menu.rows).toEqual(["$(output) Open Logs", "$(debug-restart) Restart"]);
     expect(run).toHaveBeenCalledOnce();
   });
 
@@ -183,9 +200,70 @@ describe("createStatusItem", () => {
     const status = create({ actions: () => actions });
     actions = [restart];
     await ui.commands.get("groovy.status.menu")?.();
-    expect(ui.menu.labels).toEqual(["$(debug-restart) Restart"]);
+    expect(ui.menu.rows).toEqual(["$(debug-restart) Restart"]);
     status.set({ kind: "ready" });
     expect(ui.item.tooltip?.value).not.toContain("Open Logs");
+  });
+
+  it("keeps some actions, and all arguments, out of the tooltip", async () => {
+    const run = vi.fn<(...values: unknown[]) => void>();
+    ui.commands.set("settings.open", run);
+    const settings = {
+      icon: "gear",
+      label: "Settings",
+      command: "settings.open",
+      arguments: ["@ext:groovy", 1],
+      menuOnly: true,
+    } as const;
+    create({ actions: () => [openLogs, settings] });
+    expect(ui.item.tooltip?.value).not.toContain("Settings");
+    expect(ui.item.tooltip?.isTrusted).toEqual({ enabledCommands: ["groovy.openLogs"] });
+    ui.menu.pick = "$(gear) Settings";
+    await ui.commands.get("groovy.status.menu")?.();
+    expect(run).toHaveBeenCalledExactlyOnceWith("@ext:groovy", 1);
+    // @ts-expect-error -- a tooltip link must not carry arguments.
+    const wrong: StatusAction = { ...settings, menuOnly: false };
+    expect(wrong).toBeDefined();
+  });
+
+  it("describes and groups the entries of the menu", async () => {
+    const actions = [
+      openLogs,
+      { ...restart, group: "Server", description: "Takes a while" },
+      { ...openLogs, group: "Server" },
+      { ...openLogs, group: "Help" },
+      openLogs,
+    ];
+    create({ actions: () => actions });
+    await ui.commands.get("groovy.status.menu")?.();
+    expect(ui.menu.rows).toEqual([
+      "$(output) Open Logs",
+      "--- Server",
+      "$(debug-restart) Restart Takes a while",
+      "$(output) Open Logs",
+      "--- Help",
+      "$(output) Open Logs",
+      "--- ",
+      "$(output) Open Logs",
+    ]);
+  });
+
+  it("runs the command a setting chooses on click, and the menu otherwise", () => {
+    let command: string | undefined;
+    create({ click: () => command });
+    expect(ui.item.command).toBe("groovy.status.menu");
+    command = "groovy.openLogs";
+    ui.settingsChanged.fire();
+    expect(ui.item.command).toBe("groovy.openLogs");
+    expect(ui.commands.has("groovy.status.menu")).toBe(true);
+    command = undefined;
+    ui.settingsChanged.fire();
+    expect(ui.item.command).toBe("groovy.status.menu");
+  });
+
+  it("takes the position it is given", () => {
+    create({ priority: 100 });
+    expect(ui.item.priority).toBe(100);
   });
 
   it("is visible only where it is wanted", () => {
